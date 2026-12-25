@@ -1,0 +1,28 @@
+# Lê o campeonato no Supabase algumas vezes por semana, para o plano grátis não pausar o banco.
+# Só leitura, com a mesma chave pública que o site já usa. Se falhar, o GitHub avisa por e-mail.
+name: Manter banco ativo
+
+on:
+  schedule:
+    - cron: "17 12 * * 0,2,4,6"
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/manter-banco-ativo.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  acessar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ler o campeonato
+        run: |
+          url=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' config.js | head -1)
+          key=$(grep -oE 'eyJ[^"]+' config.js | head -1)
+          for t in cup inscricoes; do
+            curl -sS --fail --retry 3 --retry-all-errors --max-time 30 -o /dev/null \
+              -w "$t: %{http_code}\n" "$url/rest/v1/$t?select=updated_at&limit=1" -H "apikey: $key"
+          done
